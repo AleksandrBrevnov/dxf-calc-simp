@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ООО «СиМП» (lazermetal.ru) — Расчёт лазерной резки по чертежам DXF</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap site-header__row">
+      <div class="site-brand">
+        <div class="site-brand__bar" aria-hidden="true"></div>
+        <div>
+          <div class="site-brand__name">ООО «СиМП»</div>
+          <div class="site-brand__meta">Лазерная резка и гибка металла · Москва и МО (г. Звенигород)</div>
+        </div>
+      </div>
+      <div class="site-contacts">
+        <div class="site-contacts__phone">+7 (903) 589-37-01</div>
+        <div class="site-contacts__sub">info@lazermetal.ru · Пн–Пт 09:00–18:00</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page-main">
+    <nav class="breadcrumbs" aria-label="Навигация">
+      <span>Главная</span>
+      <span class="breadcrumbs__sep">/</span>
+      <span>Цены на металлообработку</span>
+      <span class="breadcrumbs__sep">/</span>
+      <span>Калькулятор резки DXF</span>
+    </nav>
+
+    <div class="page-head">
+      <h1 class="page-title">Расчёт лазерной резки металла по чертежам DXF</h1>
+      <p class="page-lead">Загрузите файлы .dxf — система автоматически выберет ступень прайса по объёму реза (до 100 м / 100–500 м / от 500 м), учтёт врезку и проверит чертёж по требованиям lazermetal.ru (включая сплайны и эллипсы).</p>
+    </div>
+
+    <section class="toolbar" aria-label="Параметры расчёта и загрузка файлов">
+      <div class="toolbar__field">
+        <label for="materialSelect">Материал</label>
+        <select id="materialSelect"></select>
+      </div>
+      <div class="toolbar__field">
+        <label for="thicknessSelect">Толщина листа, мм</label>
+        <select id="thicknessSelect"></select>
+      </div>
+      <div class="toolbar__upload">
+        <div id="dropZone" class="upload-box" tabindex="0" role="button" aria-label="Выбрать или перетащить файлы DXF">
+          <input id="fileInput" type="file" accept=".dxf" multiple hidden>
+          <span class="upload-box__btn">Выбрать DXF</span>
+          <span class="upload-box__hint">или перетащите файлы сюда</span>
+        </div>
+      </div>
+      <div class="toolbar__demos">
+        <span class="demos-label">Примеры:</span>
+        <span id="demoLinks" class="demos-list"></span>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="workspace__left">
+        <div class="box">
+          <div class="box__head">
+            <div>
+              <h2 id="previewTitle" class="box__title">Контур детали</h2>
+              <div id="previewDims" class="box__meta">Выберите или загрузите файл DXF</div>
+            </div>
+            <label class="inline-check">
+              <input id="highlightIssuesToggle" type="checkbox" checked>
+              <span>Показать ошибки DXF</span>
+            </label>
+          </div>
+
+          <div class="cad-sheet">
+            <svg id="dxfSvg" viewBox="0 0 800 500" role="img" aria-label="Чертёж детали DXF"></svg>
+          </div>
+
+          <div class="cad-footer">
+            <span>Сетка: мм · Масштаб 1:1 (вписывается в лист 3000×1500 мм)</span>
+            <span class="cad-legend">
+              <span><i class="swatch swatch--cut"></i>Контур реза</span>
+              <span><i class="swatch swatch--err"></i>Замечания DXF</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box__head">
+            <h2 class="box__title">Спецификация заказа</h2>
+            <button id="clearFilesBtn" type="button" class="link-btn hidden">Очистить список</button>
+          </div>
+          <div class="table-wrap">
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>Файл DXF</th>
+                  <th class="num">Габарит, мм</th>
+                  <th class="num">Рез, м</th>
+                  <th class="num">Врезки</th>
+                  <th class="num">Кол-во</th>
+                  <th>Проверка</th>
+                  <th class="num">Сумма, ₽</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="specTableBody">
+                <tr><td colspan="8" class="empty-cell">Файлы не загружены</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <aside class="workspace__right">
+        <div class="box">
+          <div class="box__head">
+            <h2 class="box__title">Проверка чертежа</h2>
+            <span id="auditStatusText" class="audit-status">Ожидание</span>
+          </div>
+
+          <dl class="kv-list">
+            <div class="kv-row">
+              <dt>Незамкнутые контуры</dt>
+              <dd id="auditOpen">0</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Наложенные сегменты (дубли)</dt>
+              <dd id="auditDup">0</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Сплайны / эллипсы (нежелательно)</dt>
+              <dd id="auditSplines">0</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Отверстия Ø &lt; 5 мм</dt>
+              <dd id="auditHole5">0</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Отверстия &lt; толщины листа</dt>
+              <dd id="auditSmallThick">0</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Посторонние подписи / размеры</dt>
+              <dd id="auditAnnot">0</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Раскрой на лист 3000×1500 мм</dt>
+              <dd id="auditSheet">—</dd>
+            </div>
+          </dl>
+          <p id="auditSummary" class="box__note"></p>
+        </div>
+
+        <div class="box">
+          <div class="box__head">
+            <h2 class="box__title">Итого по расчёту</h2>
+            <span id="rateTag" class="rate-note">— ₽/м</span>
+          </div>
+
+          <dl class="kv-list">
+            <div class="kv-row">
+              <dt>Активная ступень объёма</dt>
+              <dd id="kpiTier">до 100 м</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Суммарная длина реза</dt>
+              <dd id="kpiCutM">0 м</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Количество врезок</dt>
+              <dd id="kpiPierces">0</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Расчётная масса заготовок</dt>
+              <dd id="kpiMassKg">0 кг</dd>
+            </div>
+            <div class="kv-row kv-row--total">
+              <dt>Резка с НДС 20% (мин. 5 000 ₽)</dt>
+              <dd id="kpiTotalRub">0 ₽</dd>
+            </div>
+          </dl>
+
+          <p id="quoteNotice" class="box__note"></p>
+
+          <details class="mgr-settings">
+            <summary>Настройки прайса (для менеджера)</summary>
+            <div class="mgr-settings__grid">
+              <label>
+                <span>Ставка реза, ₽/м</span>
+                <input id="customRateInput" type="number" min="0" step="1">
+              </label>
+              <label>
+                <span>Врезка, ₽/шт</span>
+                <input id="piercePriceInput" type="number" min="0" step="1" value="0">
+              </label>
+              <label>
+                <span>Мин. заказ, ₽</span>
+                <input id="minOrderInput" type="number" min="0" step="100" value="5000">
+              </label>
+              <label class="mgr-settings__check">
+                <input id="engineerFeeCheck" type="checkbox">
+                <span>Учитывать доработку DXF инженером (1 000 ₽/ч)</span>
+              </label>
+            </div>
+          </details>
+
+          <div class="action-stack">
+            <a id="mailSendBtn" class="btn-primary" href="mailto:info@lazermetal.ru">
+              Отправить расчёт на info@lazermetal.ru
+            </a>
+            <div class="action-row">
+              <a id="phoneMaxBtn" class="btn-outline" href="tel:+79035893701">MAX / +7 903 589-37-01</a>
+              <button id="copyQuoteBtn" type="button" class="btn-outline">Копировать смету</button>
+              <button id="downloadCsvBtn" type="button" class="btn-outline">CSV (Excel)</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <footer class="site-footer">
+      Указаны ориентировочные цены на резку за погонный метр с НДС 20% по прайсу lazermetal.ru (мин. сумма за операцию 5 000 ₽ без учёта стоимости металла). Подтверждение и учёт гибки выполняет отдел расчёта ООО «СиМП».
+    </footer>
+  </main>
+
+  <script src="dxf-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
